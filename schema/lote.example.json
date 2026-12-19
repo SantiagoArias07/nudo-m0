@@ -1,0 +1,13 @@
+{
+  "schema": "nudo.lot.v1",
+  "lot": "L-0007",
+  "device": "M0-01",
+  "material": "escama PET transparente",
+  "mass_g": 512.4,
+  "composition": {"PET": 0.981, "PP": 0.012, "etiqueta": 0.004, "PVC": 0.002, "color": 0.001},
+  "ci95": {"PET": [0.977, 0.985]},
+  "events": {"PP": 7, "etiqueta": 3, "PVC": 2, "color": 1, "metal": 1},
+  "evidence": {"frames_white": 1240, "frames_uv": 1185, "flakes": 9312},
+  "models": {"vision": "yolo-seg-v1", "uv": "umbral-v1"},
+  "closed_at": "2027-02-13T11:42:00-06:00"
+}

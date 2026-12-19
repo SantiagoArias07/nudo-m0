@@ -1,0 +1,9 @@
+__pycache__/
+*.egg-info/
+.venv/
+runs/
+fotos/
+dataset/
+*.mp4
+.DS_Store
+.pio/

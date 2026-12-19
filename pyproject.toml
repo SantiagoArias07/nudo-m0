@@ -1,0 +1,16 @@
+[project]
+name = "nudo-m0"
+version = "0.1.0"
+description = "Software de medición del prototipo M0 de NÜDO"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "opencv-python>=4.9", "pyserial>=3.5"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["medir"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
