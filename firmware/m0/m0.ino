@@ -11,9 +11,13 @@
 //   feeder on|off       alimentador a mano (pruebas)
 //
 // Librería: "HX711" de Bogdan Necula (Arduino Library Manager o PlatformIO).
+//
+// Arranca aunque el HX711 no esté conectado: avisa {"event":"no_scale"} y no usa la meta de gramos.
+// El factor de calibración (cal) se guarda en memoria (Preferences) y se recupera al reiniciar.
 
 #include <Arduino.h>
 #include <HX711.h>
+#include <Preferences.h>
 
 const int PIN_HX_DT = 16, PIN_HX_SCK = 17;
 const int PIN_METAL = 27;    // salida del optoacoplador
@@ -23,8 +27,10 @@ const bool METAL_ACTIVE_LOW = true;  // cambia a false si el optoacoplador da HI
 const unsigned long LIGHT_MS = 250, SCALE_MS = 200, METAL_DEBOUNCE_MS = 20;
 
 HX711 scale;
-float calFactor = 420.0f;  // POR_CALIBRAR con "cal <gramos>"
+Preferences prefs;
+float calFactor = 420.0f;  // POR_CALIBRAR con "cal <gramos>"; se guarda con Preferences
 float grams = 0;
+bool scaleReady = false;   // ¿responde el HX711? el firmware arranca igual aunque no esté
 String lot = "-";
 float target = 500;
 bool feeding = false, blinkMode = false, lightOn = false;
@@ -43,6 +49,14 @@ void setLight(bool on) {
   emit("light", String("\"on\":") + (on ? "true" : "false"));
 }
 
+// El HX711 puede no estar conectado (se desarrolla sin la báscula). Espera a que responda con
+// timeout; si no, avisa una vez con no_scale y deja scaleReady en false.
+bool scaleResponds() {
+  scaleReady = scale.wait_ready_timeout(1000);
+  if (!scaleReady) emit("system", "\"event\":\"no_scale\"");
+  return scaleReady;
+}
+
 void handle(String line) {
   line.trim();
   if (line.startsWith("open")) {
@@ -55,13 +69,18 @@ void handle(String line) {
     setFeeder(false);
     emit("system", "\"event\":\"lot_close\"");
   } else if (line == "tare") {
-    scale.tare(10);
-    emit("system", "\"event\":\"tare\"");
+    if (scaleResponds()) { scale.tare(10); emit("system", "\"event\":\"tare\""); }
   } else if (line.startsWith("cal")) {
-    float known = line.substring(4).toFloat();
-    long raw = scale.get_value(10);
-    if (known > 0 && raw != 0) { calFactor = raw / known; scale.set_scale(calFactor); }
-    emit("system", String("\"event\":\"cal\",\"factor\":") + String(calFactor, 3));
+    if (scaleResponds()) {
+      float known = line.substring(4).toFloat();
+      long raw = scale.get_value(10);
+      if (known > 0 && raw != 0) {
+        calFactor = raw / known;
+        scale.set_scale(calFactor);
+        prefs.putFloat("calFactor", calFactor);  // se conserva al reiniciar
+      }
+      emit("system", String("\"event\":\"cal\",\"factor\":") + String(calFactor, 3));
+    }
   } else if (line.startsWith("light")) {
     String m = line.substring(6);
     blinkMode = (m == "blink");
@@ -77,10 +96,15 @@ void setup() {
   pinMode(PIN_FEEDER, OUTPUT); pinMode(PIN_LIGHT, OUTPUT);
   pinMode(PIN_METAL, INPUT_PULLUP);
   setFeeder(false); digitalWrite(PIN_LIGHT, LOW);
+
+  prefs.begin("nudo", false);
+  calFactor = prefs.getFloat("calFactor", calFactor);  // último valor calibrado, o el default
+
   scale.begin(PIN_HX_DT, PIN_HX_SCK);
+  pinMode(PIN_HX_DT, INPUT_PULLUP);   // DT en alto: arranca aunque no esté el HX711
   scale.set_scale(calFactor);
-  scale.tare(10);
-  emit("system", "\"event\":\"boot\",\"fw\":\"m0-0.1\"");
+  emit("system", String("\"event\":\"boot\",\"fw\":\"m0-0.2\",\"cal\":") + String(calFactor, 3));
+  if (scaleResponds()) scale.tare(10);
 }
 
 void loop() {
@@ -94,11 +118,11 @@ void loop() {
   if (blinkMode && now - tLight >= LIGHT_MS) { tLight = now; setLight(!lightOn); }
 
   // Báscula: una lectura cuando el HX711 está listo, promedio móvil para no bloquear la luz.
-  if (scale.is_ready()) grams = 0.7f * grams + 0.3f * scale.get_units(1);
+  if (scaleReady && scale.is_ready()) grams = 0.7f * grams + 0.3f * scale.get_units(1);
   if (now - tScale >= SCALE_MS) {
     tScale = now;
     emit("scale", String("\"g\":") + String(grams, 1));
-    if (feeding && grams >= target) {
+    if (scaleReady && feeding && grams >= target) {  // sin báscula no se usa la meta de gramos
       setFeeder(false);
       emit("system", "\"event\":\"feeder_off\",\"reason\":\"target_reached\"");
     }
