@@ -39,6 +39,8 @@ medir/record.py         grabar una corrida: cuadros + eventos en runs/<fecha>/
 medir/run_summary.py    leer events.jsonl: peso final, metal y tiempos (base para cerrar el lote)
 medir/dataset.py        separar los cuadros de las corridas en white/ y uv/ para Roboflow
 medir/lot.py            composición del lote, intervalo por bootstrap, JSON canónico y SHA-256
+medir/close_lot.py      cerrar el lote: corrida + detecciones + factores → JSON firmado (NUD-46)
+medir/calibrate.py      calibrar CM_PER_PX y GRAMS_PER_CM2 con fotos y masas reales (NUD-37)
 schema/                 formato de eventos y del lote cerrado (contrato con Angel)
 ```
 
@@ -68,3 +70,4 @@ python -m medir.dataset runs/<fecha> --out dataset                     # separar
 ## Estado y siguiente paso
 
 Ver la tarea activa en Linear (proyecto "Regional Hult Prize 2027", espacio nudo). Plan completo: página "Plan de armado de la cabeza".
+Guías en docs/: `prueba-uv.md` (prueba del 21) y `etiquetado.md` (dataset para Roboflow).
